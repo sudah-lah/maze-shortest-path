@@ -25,8 +25,10 @@ import os
 # Translation table: '#' and '\n' become 0 (wall), everything else 1.
 TABLE = bytes(0 if i in (10, 35) else 1 for i in range(256))
 
-# Node budget for the probe outward from E.
-PROBE_BUDGET = 1000
+# Node budget for the probe outward from E. Local benchmarks put the
+# sweet spot near 2500: large enough to exhaust a shut-in E's pocket,
+# small enough that the wasted probe work stays near 1% on open grids.
+PROBE_BUDGET = 2500
 
 
 def solve(chunk):
@@ -37,6 +39,17 @@ def solve(chunk):
     stride += 1
     s = chunk.find(83)  # 'S'
     e = chunk.find(69)  # 'E'
+
+    # Direct answers: adjacent S/E is one move, and on a wall-free grid
+    # the Manhattan distance is the shortest path. The wall scan is a
+    # single C memchr, far cheaper than searching an open grid.
+    s_row, s_col = divmod(s, stride)
+    e_row, e_col = divmod(e, stride)
+    manhattan = abs(s_row - e_row) + abs(s_col - e_col)
+    if manhattan == 1:
+        return 1
+    if 35 not in chunk:  # no '#'
+        return manhattan
 
     grid = bytearray(bytes(stride) + chunk.translate(TABLE) + bytes(stride))
     s += stride
